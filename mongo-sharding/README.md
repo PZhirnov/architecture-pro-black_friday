@@ -7,7 +7,10 @@
 ```shell
 docker compose up -d
 ```
-
+!! Если нужно удалить все, включая данне MongoDB
+```bash
+docker compose down -v
+```
 
 # 2) Выполняем инициализацию
 
