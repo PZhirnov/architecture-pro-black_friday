@@ -1,11 +1,12 @@
-# Task 4. Кеширование
+# Task 4. Кеширование - mongo-sharding-cache
 
 # pymongo-api
 
 
 ## Как запустить
 
---- Быстрый старт
+
+# --- Быстрый способ
 ```bash
 # Поднимаем контейнеры и проверяем, что все запустили
 docker compose up -d 
@@ -22,7 +23,7 @@ docker compose exec -T redis-master redis-cli -n 0 --scan --pattern "api:*"
 ```
 
 
---- Подробный вариант 
+# --- Подробный вариант 
 # 1) Запускаем mongodb и приложение
 
 ```shell
