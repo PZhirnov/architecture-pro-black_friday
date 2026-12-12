@@ -11,11 +11,17 @@ docker compose up -d
 
 # 2) Выполняем инициализацию
 
-## 2.1 Инииализация с помощью скрипта - см. вложенный в папке scripts
+## 2.1 Инииализация с помощью скрипта + добавление тестовых данных в helloDoc - см. вложенный init-cluster.sh в папке scripts
 ```shell
 ./scripts/init-cluster.sh
 ```
-После отработки скрипта проверить, что оба роутера видят кластер - см. п.3 раздела 2.2
+ ! После отработки скрипта проверить, что оба роутера видят кластер - см. п.3 раздела 2.2
+
+Статус и количество добавленных документов по шардам можно посмотреть выполнив команду: 
+```bash
+docker compose exec -it mongos2 mongosh --port 27017 --eval "sh.status()"
+```
+
 
 ## 2.2 Ручной режим
 ```bash
@@ -58,18 +64,21 @@ docker compose exec -it mongos2 mongosh --port 27017 --eval "sh.status()"
 ```
 Проверки к п.4:
 ```bash
-# Проверяем количество обавленных документов
+# Проверяем общее количество добавленных документов
 docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.countDocuments()"
+# Количество документов на каждом шарде 
+docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.getShardDistribution()"
 ```
 
-
-
-Доп. операции с данными: 
+---
+Вспомогательные. операции для работы с данными: 
 ```bash
 # Удаление всех документов в коллекции helloDoc
 docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.deleteMany({})"
-```
+# Вывод первых 10-ти записей
+docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.find().limit(10).toArray()"
 
+```
 
 
 # 
