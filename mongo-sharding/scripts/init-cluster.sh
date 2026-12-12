@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # init-cluster.sh — инициализация шардированного кластера MongoDB
+# Схема: 1 config server (RS из 1 члена), 2 шарда (RS из 1 члена), 2 mongos
 # Использование: ./init-cluster.sh
 # Требует: docker compose, запущенные контейнеры (docker compose up -d)
 
 set -euo pipefail
 
-MONGO_IMAGE="dh-mirror.gitverse.ru/mongo:latest"
 DB="somedb"
 COLL="helloDoc"
 SHARD_KEY='{ doc_id: "hashed" }'
@@ -33,64 +33,58 @@ wait_for_rs_primary() {
 }
 
 # ============================================================
-# 1. Config Server Replica Set
+# 1. Config Server Replica Set (1 член — требование MongoDB 3.4+)
 # ============================================================
-echo "[1/6] Инициализация config server RS (configSrv)..."
-run_mongosh configSrv1 27019 <<EOF
-rs.initiate({
-  _id: "configSrv",
-  configsvr: true,
-  members: [
-    { _id: 0, host: "configSrv1:27019" },
-    { _id: 1, host: "configSrv2:27019" },
-    { _id: 2, host: "configSrv3:27019" }
-  ]
-})
+echo "[1/6] Инициализация config server RS (configSrv, 1 узел)..."
+run_mongosh configSrv1 27019 <<'EOF'
+try {
+  rs.initiate({
+    _id: "configSrv",
+    configsvr: true,
+    members: [{ _id: 0, host: "configSrv1:27019" }]
+  })
+} catch (e) { print("rs.initiate configSrv: " + e.message) }
 EOF
 wait_for_rs_primary configSrv1 27019
 
 # ============================================================
-# 2. Shard 1 Replica Set
+# 2. Shard 1 Replica Set (1 член)
 # ============================================================
-echo "[2/6] Инициализация shardRS1..."
-run_mongosh shard1-1 27018 <<EOF
-rs.initiate({
-  _id: "shardRS1",
-  members: [
-    { _id: 0, host: "shard1-1:27018" },
-    { _id: 1, host: "shard1-2:27018" },
-    { _id: 2, host: "shard1-3:27018" }
-  ]
-})
+echo "[2/6] Инициализация shardRS1 (1 узел)..."
+run_mongosh shard1-1 27018 <<'EOF'
+try {
+  rs.initiate({
+    _id: "shardRS1",
+    members: [{ _id: 0, host: "shard1-1:27018" }]
+  })
+} catch (e) { print("rs.initiate shardRS1: " + e.message) }
 EOF
 wait_for_rs_primary shard1-1 27018
 
 # ============================================================
-# 3. Shard 2 Replica Set
+# 3. Shard 2 Replica Set (1 член)
 # ============================================================
-echo "[3/6] Инициализация shardRS2..."
-run_mongosh shard2-1 27018 <<EOF
-rs.initiate({
-  _id: "shardRS2",
-  members: [
-    { _id: 0, host: "shard2-1:27018" },
-    { _id: 1, host: "shard2-2:27018" },
-    { _id: 2, host: "shard2-3:27018" }
-  ]
-})
+echo "[3/6] Инициализация shardRS2 (1 узел)..."
+run_mongosh shard2-1 27018 <<'EOF'
+try {
+  rs.initiate({
+    _id: "shardRS2",
+    members: [{ _id: 0, host: "shard2-1:27018" }]
+  })
+} catch (e) { print("rs.initiate shardRS2: " + e.message) }
 EOF
 wait_for_rs_primary shard2-1 27018
 
 # ============================================================
-# 4. Добавление шардов в кластер (через mongos)
+# 4. Добавление шардов в кластер (через mongos, С префиксом RS)
 # ============================================================
 echo "[4/6] Добавление шардов через mongos1..."
 run_mongosh mongos1 27017 <<'EOF'
 try {
-  sh.addShard("shardRS1/shard1-1:27018,shard1-2:27018,shard1-3:27018")
+  sh.addShard("shardRS1/shard1-1:27018")
 } catch (e) { print("shardRS1: " + e.message) }
 try {
-  sh.addShard("shardRS2/shard2-1:27018,shard2-2:27018,shard2-3:27018")
+  sh.addShard("shardRS2/shard2-1:27018")
 } catch (e) { print("shardRS2: " + e.message) }
 EOF
 
@@ -145,6 +139,10 @@ done
 echo ""
 echo "=== Проверка через mongos2 (топология синхронизирована) ==="
 run_mongosh mongos2 27017 "$DB" --eval "db.$COLL.countDocuments()"
+
+echo ""
+echo "=== Список шардов (с RS-префиксом) ==="
+run_mongosh mongos1 27017 --eval "db.adminCommand({listShards:1}).shards.forEach(s => print('  ' + s._id + ' → ' + s.host))"
 
 echo ""
 echo "✓ Готово."

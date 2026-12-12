@@ -1,5 +1,23 @@
 # Task 2. Шардирование
 
+В современных версиях MongoDB (начиная с 3.2/3.4) архитектура шардирования требует, чтобы каждый шард был Replica Set . Это жёсткое требование.
+
+ mongod (Флаг --shardsvr) является частью шардированного кластера. Без флага --replSet MongoDB не будет запускать такой узел, потому что не может обеспечить необходимые механизмы репликации и отказоустойчивости, которые теперь считаются обязательными для шардов.
+Решение для сдачи 2-ой задачи -добавить флаг --replSet для шардов в docker-compose:
+```yaml
+...
+shard1-1:
+    container_name: shard1-1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    # Добавляем --replSet обратно. Имя может быть любым, например shardRS1
+    command: mongod --shardsvr --replSet shardRS1 --port 27018 --bind_ip_all
+    volumes:
+      - shard1-1_data:/data/db
+...
+```
+
+
+
 # pymongo-api
 
 
@@ -15,13 +33,13 @@ docker compose up -d
 docker compose down -v
 ```
 
-# 2) Выполняем инициализацию
+# 2) Выполняем инициализацию и добавление тестовых данных
 
 ## 2.1 Инииализация с помощью скрипта + добавление тестовых данных в helloDoc - см. вложенный init-cluster.sh в папке scripts
 ```shell
 ./scripts/init-cluster.sh
 ```
- ! После отработки скрипта проверить, что оба роутера видят кластер - см. п.3 раздела 2.2
+ ! После отработки скрипта проверить, что оба роутера видят кластер
 
 Статус и количество добавленных документов по шардам можно посмотреть выполнив команду: 
 ```bash
@@ -31,50 +49,59 @@ docker compose exec -it mongos2 mongosh --port 27017 --eval "sh.status()"
 
 ## 2.2 Ручной режим
 ```bash
-# 1. Config Server Replica Set
-docker exec -it configSrv1 mongosh --port 27019 --eval "rs.initiate({_id:'configSrv',configsvr:true,members:[{_id:0,host:'configSrv1:27019'},{_id:1,host:'configSrv2:27019'},{_id:2,host:'configSrv3:27019'}]})"
+# 1. Проверить, что контейнеры запущены 
+docker compose ps
 
-# 2. Shard 1 Replica Set
-docker exec -it shard1-1 mongosh --port 27018 --eval "rs.initiate({_id:'shardRS1',members:[{_id:0,host:'shard1-1:27018'},{_id:1,host:'shard1-2:27018'},{_id:2,host:'shard1-3:27018'}]})"
+# 2. Инициализация Config Server (RS из 1 члена)
+docker compose exec -T configSrv1 mongosh --port 27019 --quiet --eval "rs.initiate({_id:'configSrv',configsvr:true,members:[{_id:0,host:'configSrv1:27019'}]})"
 
-# 3. Shard 2 Replica Set
-docker exec -it shard2-1 mongosh --port 27018 --eval "rs.initiate({_id:'shardRS2',members:[{_id:0,host:'shard2-1:27018'},{_id:1,host:'shard2-2:27018'},{_id:2,host:'shard2-3:27018'}]})"
+# 3. Инициализация шардов
+docker compose exec -T shard1-1 mongosh --port 27018 --quiet --eval "rs.initiate({_id:'shardRS1',members:[{_id:0,host:'shard1-1:27018'}]})"
+docker compose exec -T shard2-1 mongosh --port 27018 --quiet --eval "rs.initiate({_id:'shardRS2',members:[{_id:0,host:'shard2-1:27018'}]})"
+# Ожидаемо: { ok: 1 }.
 
-# 4. Добавление шардов через mongos1
-docker exec -it mongos1 mongosh --port 27017 --eval "sh.addShard('shardRS1/shard1-1:27018,shard1-2:27018,shard1-3:27018')"
-docker exec -it mongos1 mongosh --port 27017 --eval "sh.addShard('shardRS2/shard2-1:27018,shard2-2:27018,shard2-3:27018')"
+# Проверить, что primary доступен на запись:
+docker compose exec -T configSrv1 mongosh --port 27019 --quiet --eval "db.hello().isWritablePrimary"
+docker compose exec -T shard1-1 mongosh --port 27018 --quiet --eval "db.hello().isWritablePrimary"
+docker compose exec -T shard2-1 mongosh --port 27018 --quiet --eval "db.hello().isWritablePrimary" 
 
-# 5. Шардирование БД и коллекции
-docker exec -it mongos1 mongosh --port 27017 --eval "sh.enableSharding('somedb')"
+# 4. Добавить шарды в кластер
+docker compose exec -T mongos1 mongosh --port 27017 --quiet --eval "sh.addShard('shardRS1/shard1-1:27018')"
+docker compose exec -T mongos1 mongosh --port 27017 --quiet --eval "sh.addShard('shardRS2/shard2-1:27018')"
 
-# docker exec -it mongos1 mongosh --port 27017 --eval "sh.shardCollection('somedb.users', {user_id: 'hashed'})"
+# 5. Проверить список шардов
+docker compose exec -T mongos1 mongosh --port 27017 --quiet --eval "db.adminCommand({listShards:1}).shards.forEach(s=>print(s._id+' -> '+s.host))"
 
-# 5.1 Создание индекса для helloDoc
-# Создать индекс (если ещё не создан). Если создан, то вернет ошибку - т.е. пропустить 
-docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.createIndex({doc_id: 'hashed'})"
-# Проверить, что индекс создан
-docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.getIndexes()"
-# Шардировать (через docker compose, единообразно)
-docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "sh.shardCollection('somedb.helloDoc', {doc_id: 'hashed'})"
+# 6. Проверить распределение
+docker compose exec -T mongos1 mongosh --port 27017 somedb --quiet --eval "db.helloDoc.getShardDistribution()"
 
-3) Проверка решения 
 
-# Проверяем, что оба роутера видят кластер 
-docker compose exec -it mongos1 mongosh --port 27017 --eval "sh.status()"
-docker compose exec -it mongos2 mongosh --port 27017 --eval "sh.status()"
+# 7. Включить шардирование БД somedb
+docker compose exec -T mongos1 mongosh --port 27017 --quiet --eval "sh.enableSharding('somedb')"
 
-4) Заполняем данными
-Скрипт для добавления данных в helloDoc переписан на роутер
-```shell
-./scripts/mongo-init.sh
+# 8. Сощдание индекса под шард-ключ
+# Добавлен индекст для helloDoc по полю doc_id
+docker compose exec -T mongos1 mongosh --port 27017 somedb --quiet --eval "db.helloDoc.createIndex({doc_id:'hashed'})"
+# Проверка:
+docker compose exec -T mongos1 mongosh --port 27017 somedb --quiet --eval "db.helloDoc.getIndexes()"
+
+# 9. Шардирование коллекции helloDoc
+docker compose exec -T mongos1 mongosh --port 27017 --quiet --eval "sh.shardCollection('somedb.helloDoc',{doc_id:'hashed'})"
 ```
-Проверки к п.4:
+
+
+Проверки:
 ```bash
+# Статус кластера
+docker compose exec -T mongos1 mongosh --port 27017 --quiet --eval "sh.status()"
+
 # Проверяем общее количество добавленных документов
 docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.countDocuments()"
 # Количество документов на каждом шарде 
 docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.getShardDistribution()"
 ```
+
+
 
 ---
 Вспомогательные. операции для работы с данными: 

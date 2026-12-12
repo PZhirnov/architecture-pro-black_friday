@@ -1,6 +1,9 @@
-version: '3.8'
+name: mongo-sharding
 
 services:
+  # ========== Config Server (1 узел, без репликации) ==========
+  # В MongoDB 3.4+ config server обязан быть Replica Set,
+  # поэтому оставляем RS из 1 члена (без реплик).
   configSrv1:
     container_name: configSrv1
     image: dh-mirror.gitverse.ru/mongo:latest
@@ -8,41 +11,16 @@ services:
     volumes:
       - configSrv1_data:/data/db
 
-  configSrv2:
-    container_name: configSrv2
-    image: dh-mirror.gitverse.ru/mongo:latest
-    command: mongod --configsvr --replSet configSrv --port 27019 --bind_ip_all
-    volumes:
-      - configSrv2_data:/data/db
-
-  configSrv3:
-    container_name: configSrv3
-    image: dh-mirror.gitverse.ru/mongo:latest
-    command: mongod --configsvr --replSet configSrv --port 27019 --bind_ip_all
-    volumes:
-      - configSrv3_data:/data/db
-
+  # ========== Shard 1 (standalone, без репликации) ==========
   shard1-1:
     container_name: shard1-1
     image: dh-mirror.gitverse.ru/mongo:latest
+    # Добавляем --replSet. Имя может быть любым, например shardRS1
     command: mongod --shardsvr --replSet shardRS1 --port 27018 --bind_ip_all
     volumes:
       - shard1-1_data:/data/db
 
-  shard1-2:
-    container_name: shard1-2
-    image: dh-mirror.gitverse.ru/mongo:latest
-    command: mongod --shardsvr --replSet shardRS1 --port 27018 --bind_ip_all
-    volumes:
-      - shard1-2_data:/data/db
-
-  shard1-3:
-    container_name: shard1-3
-    image: dh-mirror.gitverse.ru/mongo:latest
-    command: mongod --shardsvr --replSet shardRS1 --port 27018 --bind_ip_all
-    volumes:
-      - shard1-3_data:/data/db
-
+  # ========== Shard 2 (standalone, без репликации) ==========
   shard2-1:
     container_name: shard2-1
     image: dh-mirror.gitverse.ru/mongo:latest
@@ -50,54 +28,31 @@ services:
     volumes:
       - shard2-1_data:/data/db
 
-  shard2-2:
-    container_name: shard2-2
-    image: dh-mirror.gitverse.ru/mongo:latest
-    command: mongod --shardsvr --replSet shardRS2 --port 27018 --bind_ip_all
-    volumes:
-      - shard2-2_data:/data/db
-
-  shard2-3:
-    container_name: shard2-3
-    image: dh-mirror.gitverse.ru/mongo:latest
-    command: mongod --shardsvr --replSet shardRS2 --port 27018 --bind_ip_all
-    volumes:
-      - shard2-3_data:/data/db
-
+  # ========== Mongos Router #1 ==========
   mongos1:
     container_name: mongos1
     image: dh-mirror.gitverse.ru/mongo:latest
-    command: mongos --configdb configSrv/configSrv1:27019,configSrv2:27019,configSrv3:27019 --port 27017 --bind_ip_all
+    command: mongos --configdb configSrv/configSrv1:27019 --port 27017 --bind_ip_all
     ports:
       - "27017:27017"
     depends_on:
       - configSrv1
-      - configSrv2
-      - configSrv3
       - shard1-1
-      - shard1-2
-      - shard1-3
       - shard2-1
-      - shard2-2
-      - shard2-3
 
+  # ========== Mongos Router #2 ==========
   mongos2:
     container_name: mongos2
     image: dh-mirror.gitverse.ru/mongo:latest
-    command: mongos --configdb configSrv/configSrv1:27019,configSrv2:27019,configSrv3:27019 --port 27017 --bind_ip_all
+    command: mongos --configdb configSrv/configSrv1:27019 --port 27017 --bind_ip_all
     ports:
       - "27018:27017"
     depends_on:
       - configSrv1
-      - configSrv2
-      - configSrv3
       - shard1-1
-      - shard1-2
-      - shard1-3
       - shard2-1
-      - shard2-2
-      - shard2-3
 
+  # ========== FastAPI Application ==========
   pymongo_api:
     container_name: pymongo_api
     build:
@@ -114,11 +69,5 @@ services:
 
 volumes:
   configSrv1_data:
-  configSrv2_data:
-  configSrv3_data:
   shard1-1_data:
-  shard1-2_data:
-  shard1-3_data:
   shard2-1_data:
-  shard2-2_data:
-  shard2-3_data:
