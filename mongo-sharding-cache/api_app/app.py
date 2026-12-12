@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import time
+import asyncio
 from typing import List, Optional
 
 import motor.motor_asyncio
@@ -15,11 +16,14 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from pydantic.functional_validators import BeforeValidator
 from pymongo import errors
 from redis import asyncio as aioredis
+from redis.asyncio.sentinel import Sentinel
 from typing_extensions import Annotated
 
 # Configure JSON logging
 logging.config.dictConfig(logging_config)
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)  # явно установил уровень логера
 
 app = FastAPI()
 app.add_middleware(
@@ -29,7 +33,16 @@ app.add_middleware(
 
 DATABASE_URL = os.environ["MONGODB_URL"]
 DATABASE_NAME = os.environ["MONGODB_DATABASE_NAME"]
-REDIS_URL = os.getenv("REDIS_URL", None)
+# REDIS_URL = os.getenv("REDIS_URL", None)
+
+# ---- Redis config ----
+REDIS_SENTINELS = os.getenv("REDIS_SENTINELS")  # "host1:26379,host2:26379,host3:26379"
+REDIS_MASTER_NAME = os.getenv("REDIS_MASTER_NAME", "mymaster")
+REDIS_DB = int(os.getenv("REDIS_DB", "0"))
+CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "600"))
+
+REDIS_ENABLED = bool(REDIS_SENTINELS)
+
 
 
 def nocache(*args, **kwargs):
@@ -39,10 +52,7 @@ def nocache(*args, **kwargs):
     return decorator
 
 
-if REDIS_URL:
-    cache = cache
-else:
-    cache = nocache
+cache_decorator = cache if REDIS_ENABLED else nocache
 
 
 client = motor.motor_asyncio.AsyncIOMotorClient(DATABASE_URL)
@@ -55,9 +65,33 @@ PyObjectId = Annotated[str, BeforeValidator(str)]
 
 @app.on_event("startup")
 async def startup():
-    if REDIS_URL:
-        redis = aioredis.from_url(REDIS_URL, encoding="utf8", decode_responses=True)
+    if not REDIS_ENABLED:
+        logger.info("Redis disabled (REDIS_SENTINELS not set)")
+        return
+
+    sentinels = []
+    for item in REDIS_SENTINELS.split(","):
+        host, _, port = item.strip().partition(":")
+        sentinels.append((host, int(port or 26379)))
+
+    sentinel = Sentinel(
+        sentinels,
+        socket_timeout=0.5,
+        socket_connect_timeout=0.5,
+    )
+    redis = sentinel.master_for(
+        REDIS_MASTER_NAME,
+        db=REDIS_DB,
+        # decode_responses=False,
+        encoding="utf8",
+    )
+    # Проверяем доступность, чтобы не упасть на старте, если Redis недоступен
+    try:
+        await redis.ping()
         FastAPICache.init(RedisBackend(redis), prefix="api:cache")
+        logger.info("Redis cache enabled via Sentinel: %s (master=%s)", sentinels, REDIS_MASTER_NAME)
+    except Exception as e:
+        logger.warning("Redis unavailable, cache disabled: %s", e)
 
 
 class UserModel(BaseModel):
@@ -105,9 +139,7 @@ async def root():
         for shard in shards_list.get("shards", {}):
             shards[shard["_id"]] = shard["host"]
 
-    cache_enabled = False
-    if REDIS_URL:
-        cache_enabled = FastAPICache.get_enable()
+    cache_enabled = bool(REDIS_ENABLED and FastAPICache.get_backend() is not None)
 
     return {
         "mongo_topology_type": topology_type,
@@ -147,7 +179,7 @@ async def list_users(collection_name: str):
     List all of the user data in the database.
     The response is unpaginated and limited to 1000 results.
     """
-    time.sleep(1)
+    await asyncio.sleep(1) # time.sleep(1)  # <-- Блокирует event loop, поэтому эффект от кэширования сложно увидеть
     collection = db.get_collection(collection_name)
     return UserCollection(users=await collection.find().to_list(1000))
 

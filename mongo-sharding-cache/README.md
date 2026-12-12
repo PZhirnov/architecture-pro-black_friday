@@ -10,6 +10,16 @@
 ```shell
 docker compose up -d
 ```
+Проверить, что Redis поднялся:
+```bash
+# Проверить логи (не должно быть FATAL)
+docker compose logs redis-sentinel-1 --tail 20
+
+# Проверить, что Sentinel видит master
+docker compose exec -T redis-sentinel-1 redis-cli -p 26379 sentinel get-master-addr-by-name mymaster
+```
+
+
 !! Если нужно удалить все, включая данне MongoDB
 ```bash
 docker compose down -v
@@ -76,6 +86,71 @@ docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.c
 docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.getShardDistribution()"
 ```
 
+# 3. Проверка работоспособности Redis
+
+## 3.1 Проверка Master и репликации
+```bash
+# 1. Проверка Master
+docker compose exec -T redis-master redis-cli PING
+# Ожидаемо: PONG
+
+# 2. Проверка статуса репликации на Master
+docker compose exec -T redis-master redis-cli INFO replication
+# Ищите: role:master, connected_slaves:2
+
+# 3. Проверка, что реплика видит мастера
+docker compose exec -T redis-replica-1 redis-cli INFO replication
+# Ищите: role:slave, master_link_status:up
+```
+
+## 3.2 Проверка Sentinel (кто сейчас главный)
+```bash
+# 1. Спросить Sentinel, кто сейчас Master
+docker compose exec -T redis-sentinel-1 redis-cli -p 26379 SENTINEL get-master-addr-by-name mymaster
+# Ожидаемо: должны вернуться IP (или имя хоста) и порт, например:
+# 1) "redis-master"
+# 2) "6379"
+
+# 2. Проверить кворум (что Sentinel'ы видят друг друга)
+docker compose exec -T redis-sentinel-1 redis-cli -p 26379 SENTINEL ckquorum mymaster
+# Ожидаемо: OK 3 usable Sentinels. Quorum and failover authorization is possible.
+
+# 3. Проверить, что реплики синхронизированы с master
+# Проверка на реплике: ищите master_link_status:up
+docker compose exec -T redis-replica-1 redis-cli INFO replication
+
+# То же самое на второй реплике
+docker compose exec -T redis-replica-2 redis-cli INFO replication
+
+```
+Проверка создаваемых ключей в Redis:
+1) Проверка наличия ключа сразу после запроса (надо успеть за 60 секунд):
+```bash
+docker compose exec -T redis-master redis-cli -n 0 --scan --pattern "api:*"
+
+# Пример ответа: api:cache::413c4c5b060defe0239317c05edff81a
+
+# Посмотреть все ключи:
+docker compose exec -T redis-master redis-cli -n 0 --scan
+
+# Количество ключей в базе
+docker compose exec -T redis-master redis-cli -n 0 DBSIZE
+# Количесто ключей во всех базах - пример: db0:keys=1,expires=1,avg_ttl=59424,subexpiry=0
+docker compose exec -T redis-master redis-cli INFO keyspace
+
+```
+
+```bash
+# Войти в контейнер
+docker compose exec -it redis-master redis-cli
+
+# Полезные команды для проверок внутри контейнера 
+SCAN 0
+SCAN 0 MATCH "api:*" COUNT 100
+DBSIZE
+```
+
+
 ---
 Вспомогательные. операции для работы с данными: 
 ```bash
@@ -85,36 +160,3 @@ docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.d
 docker compose exec -T mongos1 mongosh --port 27017 somedb --eval "db.helloDoc.find().limit(10).toArray()"
 
 ```
-
-
-# 
-curl -X 'GET' \
-  'http://localhost:8080/' \
-  -H 'accept: application/json'
-
-```
-
-
-
-
-
-
-## Как проверить
-
-### Если вы запускаете проект на локальной машине
-
-Откройте в браузере http://localhost:8080
-
-### Если вы запускаете проект на предоставленной виртуальной машине
-
-Узнать белый ip виртуальной машины
-
-```shell
-curl --silent http://ifconfig.me
-```
-
-Откройте в браузере http://<ip виртуальной машины>:8080
-
-## Доступные эндпоинты
-
-Список доступных эндпоинтов, swagger http://<ip виртуальной машины>:8080/docs

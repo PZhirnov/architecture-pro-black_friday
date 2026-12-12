@@ -1,4 +1,4 @@
-name: mongo-sharding-repl
+name: mongo-sharding-cache
 
 services:
   # ========== Config Server Replica Set (3 узла) ==========
@@ -175,6 +175,120 @@ services:
       shard2-3:
         condition: service_healthy
 
+  # ========== Redis Sentinel: master ==========
+  redis-master:
+    container_name: redis-master
+    image: redis:7-alpine
+    command: >
+      redis-server
+      --port 6379
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-master_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ========== Redis Sentinel: replica 1 ==========
+  redis-replica-1:
+    container_name: redis-replica-1
+    image: redis:7-alpine
+    command: >
+      redis-server
+      --port 6379
+      --appendonly yes
+      --replicaof redis-master 6379
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    volumes:
+      - redis-replica-1_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ========== Redis Sentinel: replica 2 ==========
+  redis-replica-2:
+    container_name: redis-replica-2
+    image: redis:7-alpine
+    command: >
+      redis-server
+      --port 6379
+      --appendonly yes
+      --replicaof redis-master 6379
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    volumes:
+      - redis-replica-2_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ========== Redis Sentinel #1 ==========
+  redis-sentinel-1:
+    container_name: redis-sentinel-1
+    image: redis:7-alpine
+    command: >
+      sh -c "printf 'port 26379\nsentinel resolve-hostnames yes\nsentinel announce-hostnames yes\nsentinel monitor mymaster redis-master 6379 2\nsentinel down-after-milliseconds mymaster 5000\nsentinel failover-timeout mymaster 10000\nsentinel parallel-syncs mymaster 1\n' > /etc/sentinel.conf &&
+             redis-sentinel /etc/sentinel.conf"
+    ports:
+      - "26379:26379"
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica-1:
+        condition: service_healthy
+      redis-replica-2:
+        condition: service_healthy
+
+  # ========== Redis Sentinel #2 ==========
+  redis-sentinel-2:
+    container_name: redis-sentinel-2
+    image: redis:7-alpine
+    command: >
+      sh -c "printf 'port 26379\nsentinel resolve-hostnames yes\nsentinel announce-hostnames yes\nsentinel monitor mymaster redis-master 6379 2\nsentinel down-after-milliseconds mymaster 5000\nsentinel failover-timeout mymaster 10000\nsentinel parallel-syncs mymaster 1\n' > /etc/sentinel.conf &&
+             redis-sentinel /etc/sentinel.conf"
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica-1:
+        condition: service_healthy
+      redis-replica-2:
+        condition: service_healthy
+
+  # ========== Redis Sentinel #3 ==========
+  redis-sentinel-3:
+    container_name: redis-sentinel-3
+    image: redis:7-alpine
+    command: >
+      sh -c "printf 'port 26379\nsentinel resolve-hostnames yes\nsentinel announce-hostnames yes\nsentinel monitor mymaster redis-master 6379 2\nsentinel down-after-milliseconds mymaster 5000\nsentinel failover-timeout mymaster 10000\nsentinel parallel-syncs mymaster 1\n' > /etc/sentinel.conf &&
+             redis-sentinel /etc/sentinel.conf"
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica-1:
+        condition: service_healthy
+      redis-replica-2:
+        condition: service_healthy
+
   # ========== FastAPI Application ==========
   pymongo_api:
     container_name: pymongo_api
@@ -186,11 +300,21 @@ services:
         condition: service_started
       mongos2:
         condition: service_started
+      redis-sentinel-1:
+        condition: service_started
+      redis-sentinel-2:
+        condition: service_started
+      redis-sentinel-3:
+        condition: service_started
     ports:
       - "8080:8080"
     environment:
       MONGODB_URL: "mongodb://mongos1:27017,mongos2:27017/?retryWrites=true&retryReads=true"
       MONGODB_DATABASE_NAME: "somedb"
+      REDIS_SENTINELS: "redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379"
+      REDIS_MASTER_NAME: "mymaster"
+      REDIS_DB: "0"
+      CACHE_TTL_SECONDS: "600"
 
 volumes:
   configSrv1_data:
@@ -202,3 +326,6 @@ volumes:
   shard2-1_data:
   shard2-2_data:
   shard2-3_data:
+  redis-master_data:
+  redis-replica-1_data:
+  redis-replica-2_data:
