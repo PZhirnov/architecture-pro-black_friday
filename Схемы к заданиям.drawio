@@ -1,4 +1,4 @@
-<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/24.4.13 Chrome/124.0.6367.207 Electron/30.0.6 Safari/537.36" modified="2026-12-13T13:30:51.153Z" version="24.4.13" etag="DSTNKP6qTfamGPIhzKYH" type="device" pages="6">
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/24.4.13 Chrome/124.0.6367.207 Electron/30.0.6 Safari/537.36" modified="2026-12-13T13:32:29.178Z" version="24.4.13" etag="pBwfCMeAFYazBjFSRFiH" type="device" pages="6">
   <diagram name="исходная" id="KFtlw6cC2dZmvHU5BYIj">
     <mxGraphModel dx="1044" dy="678" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
       <root>
@@ -1729,7 +1729,7 @@
             <mxPoint x="370" y="100" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="A1hUzUxhWRrcZMK-nDF5-68" value="" style="whiteSpace=wrap;html=1;aspect=fixed;dashed=1;dashPattern=8 8;" vertex="1" parent="A1hUzUxhWRrcZMK-nDF5-1">
+        <mxCell id="A1hUzUxhWRrcZMK-nDF5-68" value="" style="whiteSpace=wrap;html=1;aspect=fixed;" vertex="1" parent="A1hUzUxhWRrcZMK-nDF5-1">
           <mxGeometry x="-490" y="-315" width="450" height="450" as="geometry" />
         </mxCell>
         <mxCell id="A1hUzUxhWRrcZMK-nDF5-69" value="REDIS SENTINEL CLUSTER (х3) :26379&lt;br style=&quot;font-size: 12px;&quot;&gt;(мониторинг master/replica)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=4;verticalAlign=top;fontStyle=1;fontSize=12;" vertex="1" parent="A1hUzUxhWRrcZMK-nDF5-1">
@@ -1880,8 +1880,8 @@
         <mxCell id="A1hUzUxhWRrcZMK-nDF5-95" value="&lt;pre style=&quot;font-variant-numeric: normal; font-variant-east-asian: normal; font-variant-alternates: normal; font-size-adjust: none; font-kerning: auto; font-optical-sizing: auto; font-feature-settings: normal; font-variation-settings: normal; font-variant-position: normal; font-variant-emoji: normal; font-stretch: normal; font-size: 13px; line-height: 22px; font-family: Menlo, Monaco, Consolas, &amp;quot;Cascadia Mono&amp;quot;, &amp;quot;Ubuntu Mono&amp;quot;, &amp;quot;DejaVu Sans Mono&amp;quot;, &amp;quot;Liberation Mono&amp;quot;, &amp;quot;JetBrains Mono&amp;quot;, &amp;quot;Fira Code&amp;quot;, Cousine, &amp;quot;Roboto Mono&amp;quot;, &amp;quot;Courier New&amp;quot;, Courier, sans-serif, system-ui; overflow: auto; text-wrap-mode: wrap; word-break: break-all; padding: 16px; text-align: start; margin-top: 0px !important; margin-bottom: 0px !important;&quot;&gt;&lt;font style=&quot;color: rgb(0, 0, 0);&quot;&gt;mongodb://mongos1,mongos2/&lt;br&gt;(driver сам балансирует)&lt;/font&gt;&lt;/pre&gt;" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;strokeColor=none;" vertex="1" parent="A1hUzUxhWRrcZMK-nDF5-1">
           <mxGeometry x="400" y="-270" width="240" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="A1hUzUxhWRrcZMK-nDF5-96" value="Каждый mongos → ЛЮБОЙ шард &#xa;(маршрутизация по шард-ключу; &#xa;scatter-gather → все шарды)" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=7;" vertex="1" parent="A1hUzUxhWRrcZMK-nDF5-1">
-          <mxGeometry x="240" y="40" width="123.5" height="52" as="geometry" />
+        <mxCell id="A1hUzUxhWRrcZMK-nDF5-96" value="Каждый mongos → ЛЮБОЙ шард &#xa;(маршрутизация по шард-ключу; &#xa;scatter-gather → все шарды)" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=9;" vertex="1" parent="A1hUzUxhWRrcZMK-nDF5-1">
+          <mxGeometry x="230" y="-10" width="123.5" height="85" as="geometry" />
         </mxCell>
         <mxCell id="_Eldb7qs-_ofI9ITlubW-0" value="Клиенты: Регион А&lt;br&gt;(Азия)" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="A1hUzUxhWRrcZMK-nDF5-1">
           <mxGeometry x="175" y="-1100" width="300" height="60" as="geometry" />
