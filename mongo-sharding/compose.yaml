@@ -1,0 +1,73 @@
+name: mongo-sharding
+
+services:
+  # ========== Config Server (1 узел, без репликации) ==========
+  # В MongoDB 3.4+ config server обязан быть Replica Set,
+  # поэтому оставляем RS из 1 члена (без реплик).
+  configSrv1:
+    container_name: configSrv1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --configsvr --replSet configSrv --port 27019 --bind_ip_all
+    volumes:
+      - configSrv1_data:/data/db
+
+  # ========== Shard 1 (standalone, без репликации) ==========
+  shard1-1:
+    container_name: shard1-1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    # Добавляем --replSet. Имя может быть любым, например shardRS1
+    command: mongod --shardsvr --replSet shardRS1 --port 27018 --bind_ip_all
+    volumes:
+      - shard1-1_data:/data/db
+
+  # ========== Shard 2 (standalone, без репликации) ==========
+  shard2-1:
+    container_name: shard2-1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shardRS2 --port 27018 --bind_ip_all
+    volumes:
+      - shard2-1_data:/data/db
+
+  # ========== Mongos Router #1 ==========
+  mongos1:
+    container_name: mongos1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongos --configdb configSrv/configSrv1:27019 --port 27017 --bind_ip_all
+    ports:
+      - "27017:27017"
+    depends_on:
+      - configSrv1
+      - shard1-1
+      - shard2-1
+
+  # ========== Mongos Router #2 ==========
+  mongos2:
+    container_name: mongos2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongos --configdb configSrv/configSrv1:27019 --port 27017 --bind_ip_all
+    ports:
+      - "27018:27017"
+    depends_on:
+      - configSrv1
+      - shard1-1
+      - shard2-1
+
+  # ========== FastAPI Application ==========
+  pymongo_api:
+    container_name: pymongo_api
+    build:
+      context: api_app
+      dockerfile: Dockerfile
+    depends_on:
+      - mongos1
+      - mongos2
+    ports:
+      - "8080:8080"
+    environment:
+      MONGODB_URL: "mongodb://mongos1:27017,mongos2:27017/?retryWrites=true&retryReads=true"
+      MONGODB_DATABASE_NAME: "somedb"
+
+volumes:
+  configSrv1_data:
+  shard1-1_data:
+  shard2-1_data:
