@@ -1,0 +1,179 @@
+{
+  "main": {
+    "id": "0e8a9c374446d40f",
+    "type": "split",
+    "children": [
+      {
+        "id": "d8c75beea4349cf8",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "d59d313313eafc9c",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Task 10. Миграция на Cassandra - модель данных, стратегии репликации и шардирования.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Task 10. Миграция на Cassandra - модель данных, стратегии репликации и шардирования"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "839d0e83fa406d14",
+    "type": "split",
+    "children": [
+      {
+        "id": "80d58020320f328a",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "ea97589d8c12e9f0",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "f8c03f199e66b4e9",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "2f32db5505b1c72e",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {},
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "496fe6263ef2b681",
+    "type": "split",
+    "children": [
+      {
+        "id": "ea92f567df0cb218",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "b3db6dce2a14e357",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "Task 10. Миграция на Cassandra - модель данных, стратегии репликации и шардирования.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks for Task 10. Миграция на Cassandra - модель данных, стратегии репликации и шардирования"
+            }
+          },
+          {
+            "id": "b593b845e8dce5fd",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "file": "Task 10. Миграция на Cassandra - модель данных, стратегии репликации и шардирования.md",
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links from Task 10. Миграция на Cassandra - модель данных, стратегии репликации и шардирования"
+            }
+          },
+          {
+            "id": "1370ac68b3e43ccb",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "42de2f1c5bf15b69",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "Task 10. Миграция на Cassandra - модель данных, стратегии репликации и шардирования.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline of Task 10. Миграция на Cassandra - модель данных, стратегии репликации и шардирования"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "ea97589d8c12e9f0",
+  "lastOpenFiles": [
+    "Task 7-10 Единый PDF.pdf",
+    "Task 9. Настройка чтения с реплик и консистентность.md",
+    "Task 8. Устранение горячих шардов и мониторинг.md",
+    "Task 7. Проектирование схем коллекций и шардирование.md"
+  ]
+}
